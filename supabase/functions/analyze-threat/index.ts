@@ -92,6 +92,74 @@ Connection type: ${data.connectionType}
 Language: ${data.language}`;
         break;
 
+      case "ip":
+        systemPrompt = `You are a cybersecurity expert analyzing IP addresses for reputation and threats. Return a JSON response with:
+- reputation: "clean" | "suspicious" | "malicious"
+- confidence: number (0-100)
+- location: { country: string, city: string, isp: string, organization: string }
+- threats: array of detected issues
+- analysis: brief explanation
+- recommendations: array of security recommendations
+- isVPN: boolean
+- isProxy: boolean
+- isTor: boolean
+Analyze the IP for known malicious activity, spam lists, botnet participation, and anonymization services.`;
+        userPrompt = `Analyze this IP address for reputation and threats:
+IP Address: ${data.ipAddress}
+
+Check for malicious activity, spam blacklists, VPN/Proxy/Tor usage, and geolocation.`;
+        break;
+
+      case "email":
+        systemPrompt = `You are a cybersecurity expert analyzing emails for phishing, spam, and malware. Return a JSON response with:
+- verdict: "safe" | "suspicious" | "phishing" | "spam" | "malware"
+- confidence: number (0-100)
+- indicators: array of { name: string, severity: "low" | "medium" | "high", description: string }
+- senderAnalysis: { domain: string, authenticated: boolean, reputation: string }
+- contentAnalysis: string (brief analysis)
+- recommendations: array of actions to take
+Analyze email headers, sender reputation, content patterns, and potential threats.`;
+        userPrompt = `Analyze this email for security threats:
+${data.content}
+
+Check for phishing indicators, spoofing, malware attachments, and suspicious patterns.`;
+        break;
+
+      case "breach":
+        systemPrompt = `You are a cybersecurity expert checking for data breaches. Based on the email domain and common breach patterns, return a JSON response with:
+- exposed: boolean
+- breachCount: number
+- breaches: array of { name: string, date: string, dataTypes: string[], severity: "low" | "medium" | "high" | "critical", description: string }
+- recommendations: array of security recommendations
+- riskScore: number (0-100)
+Note: This is a simulated check based on known breach patterns and email domain analysis.`;
+        userPrompt = `Check if this email may have been exposed in data breaches:
+Email: ${data.email}
+
+Analyze the email domain and provide realistic breach exposure assessment.`;
+        break;
+
+      case "ssl":
+        systemPrompt = `You are a cybersecurity expert analyzing SSL/TLS certificates. Return a JSON response with:
+- grade: "A+" | "A" | "B" | "C" | "D" | "F"
+- valid: boolean
+- issuer: string
+- subject: string
+- validFrom: string (date)
+- validUntil: string (date)
+- daysUntilExpiry: number
+- protocol: string (e.g., "TLS 1.3")
+- keySize: number
+- signatureAlgorithm: string
+- vulnerabilities: array of { name: string, severity: "low" | "medium" | "high" | "critical", description: string }
+- recommendations: array of improvements
+Analyze the domain's SSL configuration and certificate security.`;
+        userPrompt = `Analyze the SSL/TLS certificate security for this domain:
+Domain: ${data.domain}
+
+Check certificate validity, protocol support, key strength, and vulnerabilities.`;
+        break;
+
       default:
         throw new Error("Invalid analysis type");
     }
