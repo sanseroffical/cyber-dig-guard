@@ -5,13 +5,190 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// Valid analysis types
+const VALID_TYPES = ['file', 'url', 'password', 'vulnerability', 'ip', 'email', 'breach', 'ssl'] as const;
+type AnalysisType = typeof VALID_TYPES[number];
+
+// Max lengths for text fields to prevent abuse
+const MAX_LENGTHS = {
+  email: 10000,      // ~10KB for email content
+  url: 2000,         // URLs shouldn't exceed 2KB
+  domain: 253,       // Max DNS domain length
+  fileName: 255,     // Standard filename limit
+  ipAddress: 45,     // Max IPv6 length with zone
+  hash: 128,         // SHA-512 is longest common hash
+  contentSample: 5000, // Limit base64 sample size
+};
+
+// Sanitize string input to prevent prompt injection
+function sanitizeInput(input: unknown, maxLength: number): string {
+  if (typeof input !== 'string') return '';
+  // Remove control characters and limit length
+  return input
+    .replace(/[\x00-\x1F\x7F]/g, '')
+    .slice(0, maxLength)
+    .trim();
+}
+
+// Validate and sanitize data based on analysis type
+function validateData(type: AnalysisType, data: unknown): { valid: boolean; sanitized?: Record<string, unknown>; error?: string } {
+  if (!data || typeof data !== 'object') {
+    return { valid: false, error: 'Data must be an object' };
+  }
+
+  const d = data as Record<string, unknown>;
+  
+  switch (type) {
+    case 'file': {
+      const fileName = sanitizeInput(d.fileName, MAX_LENGTHS.fileName);
+      const hash = sanitizeInput(d.hash, MAX_LENGTHS.hash);
+      const contentSample = sanitizeInput(d.contentSample, MAX_LENGTHS.contentSample);
+      if (!fileName) return { valid: false, error: 'fileName is required' };
+      return {
+        valid: true,
+        sanitized: {
+          fileName,
+          fileSize: typeof d.fileSize === 'number' ? d.fileSize : 0,
+          mimeType: sanitizeInput(d.mimeType, 100),
+          extension: sanitizeInput(d.extension, 20),
+          hash,
+          contentSample,
+        },
+      };
+    }
+    
+    case 'url': {
+      const url = sanitizeInput(d.url, MAX_LENGTHS.url);
+      if (!url) return { valid: false, error: 'url is required' };
+      // Basic URL format validation
+      try {
+        new URL(url);
+      } catch {
+        return { valid: false, error: 'Invalid URL format' };
+      }
+      return {
+        valid: true,
+        sanitized: {
+          url,
+          domain: sanitizeInput(d.domain, MAX_LENGTHS.domain),
+          protocol: sanitizeInput(d.protocol, 10),
+          path: sanitizeInput(d.path, 1000),
+        },
+      };
+    }
+    
+    case 'password': {
+      // Password data is metrics only, not the actual password
+      return {
+        valid: true,
+        sanitized: {
+          length: typeof d.length === 'number' ? Math.min(d.length, 1000) : 0,
+          hasLowercase: Boolean(d.hasLowercase),
+          hasUppercase: Boolean(d.hasUppercase),
+          hasNumbers: Boolean(d.hasNumbers),
+          hasSymbols: Boolean(d.hasSymbols),
+          hasCommonPatterns: Boolean(d.hasCommonPatterns),
+          entropy: typeof d.entropy === 'number' ? d.entropy : 0,
+        },
+      };
+    }
+    
+    case 'vulnerability': {
+      return {
+        valid: true,
+        sanitized: {
+          browser: sanitizeInput(d.browser, 200),
+          platform: sanitizeInput(d.platform, 100),
+          cookiesEnabled: Boolean(d.cookiesEnabled),
+          doNotTrack: sanitizeInput(d.doNotTrack, 10),
+          online: Boolean(d.online),
+          connectionType: sanitizeInput(d.connectionType, 50),
+          language: sanitizeInput(d.language, 20),
+        },
+      };
+    }
+    
+    case 'ip': {
+      const ipAddress = sanitizeInput(d.ipAddress, MAX_LENGTHS.ipAddress);
+      if (!ipAddress) return { valid: false, error: 'ipAddress is required' };
+      // Basic IP format validation (IPv4 or IPv6)
+      const ipv4Regex = /^(\d{1,3}\.){3}\d{1,3}$/;
+      const ipv6Regex = /^([0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}$/;
+      if (!ipv4Regex.test(ipAddress) && !ipv6Regex.test(ipAddress)) {
+        return { valid: false, error: 'Invalid IP address format' };
+      }
+      return { valid: true, sanitized: { ipAddress } };
+    }
+    
+    case 'email': {
+      const content = sanitizeInput(d.content, MAX_LENGTHS.email);
+      if (!content) return { valid: false, error: 'Email content is required' };
+      return { valid: true, sanitized: { content } };
+    }
+    
+    case 'breach': {
+      const email = sanitizeInput(d.email, 254); // Max email length per RFC
+      if (!email) return { valid: false, error: 'email is required' };
+      // Basic email format validation
+      if (!email.includes('@') || !email.includes('.')) {
+        return { valid: false, error: 'Invalid email format' };
+      }
+      return { valid: true, sanitized: { email } };
+    }
+    
+    case 'ssl': {
+      const domain = sanitizeInput(d.domain, MAX_LENGTHS.domain);
+      if (!domain) return { valid: false, error: 'domain is required' };
+      // Basic domain format validation
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9.-]*[a-zA-Z0-9]$/.test(domain)) {
+        return { valid: false, error: 'Invalid domain format' };
+      }
+      return { valid: true, sanitized: { domain } };
+    }
+    
+    default:
+      return { valid: false, error: 'Unknown analysis type' };
+  }
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { type, data } = await req.json();
+    // Parse request body with size limit check
+    const contentLength = req.headers.get('content-length');
+    if (contentLength && parseInt(contentLength) > 50000) {
+      return new Response(JSON.stringify({ error: 'Request body too large' }), {
+        status: 413,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const body = await req.json();
+    
+    // Validate type
+    const type = body.type;
+    if (!type || typeof type !== 'string' || !VALID_TYPES.includes(type as AnalysisType)) {
+      return new Response(JSON.stringify({ 
+        error: `Invalid analysis type. Must be one of: ${VALID_TYPES.join(', ')}` 
+      }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Validate and sanitize data
+    const validation = validateData(type as AnalysisType, body.data);
+    if (!validation.valid) {
+      return new Response(JSON.stringify({ error: validation.error }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const data = validation.sanitized!;
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
     if (!LOVABLE_API_KEY) {
@@ -159,9 +336,6 @@ Domain: ${data.domain}
 
 Check certificate validity, protocol support, key strength, and vulnerabilities.`;
         break;
-
-      default:
-        throw new Error("Invalid analysis type");
     }
 
     console.log(`Processing ${type} analysis request`);
