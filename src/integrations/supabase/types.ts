@@ -14,7 +14,69 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      scan_history: {
+        Row: {
+          created_at: string
+          id: string
+          result: Json
+          scan_target: string
+          scan_type: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          result?: Json
+          scan_target: string
+          scan_type: string
+          status: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          result?: Json
+          scan_target?: string
+          scan_type?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      scheduled_scans: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          id: string
+          last_run: string | null
+          name: string
+          next_run: string | null
+          scan_type: string
+          schedule: string
+          target: string
+        }
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          last_run?: string | null
+          name: string
+          next_run?: string | null
+          scan_type: string
+          schedule: string
+          target: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          last_run?: string | null
+          name?: string
+          next_run?: string | null
+          scan_type?: string
+          schedule?: string
+          target?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
