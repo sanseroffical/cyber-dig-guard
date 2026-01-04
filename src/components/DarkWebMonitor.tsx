@@ -44,8 +44,8 @@ export const DarkWebMonitor = () => {
     try {
       const { data, error } = await supabase.functions.invoke('analyze-threat', {
         body: {
-          type: 'darkweb',
-          data: { email: email.trim() },
+          type: 'dark_web',
+          data: { query: email.trim() },
         },
       });
 
@@ -53,19 +53,19 @@ export const DarkWebMonitor = () => {
 
       setResult({
         email: email.trim(),
-        found: data.found || false,
-        breaches: data.breaches || [],
+        found: data.exposed || false,
+        breaches: data.exposures || [],
         recommendations: data.recommendations || [],
-        darkWebMentions: data.darkWebMentions || 0,
+        darkWebMentions: data.mentions?.length || 0,
         lastChecked: new Date().toISOString(),
       });
 
       // Save to history
       await supabase.from('scan_history').insert([{
-        scan_type: 'darkweb',
+        scan_type: 'dark_web',
         scan_target: email.trim().replace(/(.{3}).*(@.*)/, '$1***$2'),
-        status: data.found ? 'breach' : 'safe',
-        result: data as Record<string, unknown>,
+        status: data.exposed ? 'breach' : 'safe',
+        result: JSON.parse(JSON.stringify(data)),
       }]);
 
     } catch (error) {

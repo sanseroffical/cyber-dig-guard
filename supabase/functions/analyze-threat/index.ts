@@ -6,7 +6,7 @@ const corsHeaders = {
 };
 
 // Valid analysis types
-const VALID_TYPES = ['file', 'url', 'password', 'vulnerability', 'ip', 'email', 'breach', 'ssl'] as const;
+const VALID_TYPES = ['file', 'url', 'password', 'vulnerability', 'ip', 'email', 'breach', 'ssl', 'deep_file', 'deep_url', 'deep_network', 'dark_web', 'security_headers'] as const;
 type AnalysisType = typeof VALID_TYPES[number];
 
 // Max lengths for text fields to prevent abuse
@@ -144,6 +144,56 @@ function validateData(type: AnalysisType, data: unknown): { valid: boolean; sani
         return { valid: false, error: 'Invalid domain format' };
       }
       return { valid: true, sanitized: { domain } };
+    }
+
+    case 'deep_file': {
+      const fileName = sanitizeInput(d.fileName, MAX_LENGTHS.fileName);
+      if (!fileName) return { valid: false, error: 'fileName is required' };
+      return {
+        valid: true,
+        sanitized: {
+          fileName,
+          fileSize: typeof d.fileSize === 'number' ? d.fileSize : 0,
+          mimeType: sanitizeInput(d.mimeType, 100),
+          extension: sanitizeInput(d.extension, 20),
+          hash: sanitizeInput(d.hash, MAX_LENGTHS.hash),
+          contentSample: sanitizeInput(d.contentSample, MAX_LENGTHS.contentSample),
+        },
+      };
+    }
+
+    case 'deep_url': {
+      const url = sanitizeInput(d.url, MAX_LENGTHS.url);
+      if (!url) return { valid: false, error: 'url is required' };
+      try { new URL(url); } catch { return { valid: false, error: 'Invalid URL format' }; }
+      return {
+        valid: true,
+        sanitized: {
+          url,
+          domain: sanitizeInput(d.domain, MAX_LENGTHS.domain),
+          protocol: sanitizeInput(d.protocol, 10),
+          path: sanitizeInput(d.path, 1000),
+        },
+      };
+    }
+
+    case 'deep_network': {
+      const target = sanitizeInput(d.target, MAX_LENGTHS.domain);
+      if (!target) return { valid: false, error: 'target is required' };
+      return { valid: true, sanitized: { target } };
+    }
+
+    case 'dark_web': {
+      const query = sanitizeInput(d.query, 254);
+      if (!query) return { valid: false, error: 'query is required' };
+      return { valid: true, sanitized: { query } };
+    }
+
+    case 'security_headers': {
+      const url = sanitizeInput(d.url, MAX_LENGTHS.url);
+      if (!url) return { valid: false, error: 'url is required' };
+      try { new URL(url); } catch { return { valid: false, error: 'Invalid URL format' }; }
+      return { valid: true, sanitized: { url } };
     }
     
     default:
@@ -335,6 +385,91 @@ Analyze the domain's SSL configuration and certificate security.`;
 Domain: ${data.domain}
 
 Check certificate validity, protocol support, key strength, and vulnerabilities.`;
+        break;
+
+      case "deep_file":
+        systemPrompt = `You are an advanced cybersecurity expert performing deep file analysis. Perform thorough malware signature detection, behavioral analysis, and hidden threat detection. Return a JSON response with:
+- threatLevel: "clean" | "warning" | "threat" | "critical"
+- confidence: number (0-100)
+- malwareSignatures: array of { name: string, family: string, severity: string }
+- hiddenThreats: array of { type: string, description: string, location: string }
+- behavioralAnalysis: { suspicious: boolean, behaviors: array of strings }
+- sandboxResult: { executed: boolean, maliciousActivity: boolean, networkActivity: array }
+- recommendations: array of security recommendations
+- detailedAnalysis: comprehensive findings summary`;
+        userPrompt = `Perform DEEP analysis on this file:
+Name: ${data.fileName}
+Size: ${data.fileSize} bytes
+Type: ${data.mimeType}
+Extension: ${data.extension}
+Hash (SHA-256): ${data.hash}
+Content Sample (base64): ${data.contentSample}
+
+Perform malware signature matching, behavioral analysis, hidden threat detection, and sandbox simulation.`;
+        break;
+
+      case "deep_url":
+        systemPrompt = `You are an advanced cybersecurity expert performing deep URL analysis. Perform full page crawling, redirect chain analysis, and script inspection. Return a JSON response with:
+- threatLevel: "safe" | "suspicious" | "dangerous" | "critical"
+- confidence: number (0-100)
+- redirectChain: array of { url: string, statusCode: number, suspicious: boolean }
+- scripts: array of { source: string, suspicious: boolean, behavior: string }
+- iframes: array of { url: string, suspicious: boolean }
+- hiddenElements: array of { type: string, content: string }
+- phishingIndicators: array of { indicator: string, severity: string }
+- recommendations: array of security recommendations
+- detailedAnalysis: comprehensive findings summary`;
+        userPrompt = `Perform DEEP analysis on this URL:
+URL: ${data.url}
+Domain: ${data.domain}
+Protocol: ${data.protocol}
+Path: ${data.path}
+
+Perform full page crawling, redirect chain analysis, script inspection, and hidden element detection.`;
+        break;
+
+      case "deep_network":
+        systemPrompt = `You are an advanced cybersecurity expert performing deep network analysis. Perform port scanning, service detection, and vulnerability assessment. Return a JSON response with:
+- threatLevel: "secure" | "warning" | "vulnerable" | "critical"
+- confidence: number (0-100)
+- openPorts: array of { port: number, service: string, version: string, vulnerable: boolean }
+- services: array of { name: string, version: string, vulnerabilities: array }
+- networkTopology: { hosts: array, connections: array }
+- vulnerabilities: array of { name: string, cve: string, severity: string, description: string }
+- recommendations: array of security recommendations
+- detailedAnalysis: comprehensive findings summary`;
+        userPrompt = `Perform DEEP network analysis for target: ${data.target}
+
+Perform port scanning, service detection, version identification, and vulnerability assessment.`;
+        break;
+
+      case "dark_web":
+        systemPrompt = `You are a cybersecurity expert specializing in dark web monitoring and threat intelligence. Check for exposed credentials, data leaks, and mentions. Return a JSON response with:
+- exposed: boolean
+- exposureCount: number
+- exposures: array of { source: string, dataType: string, date: string, severity: string, details: string }
+- credentialLeaks: array of { source: string, type: string, date: string }
+- mentions: array of { platform: string, context: string, date: string, threat: string }
+- riskScore: number (0-100)
+- recommendations: array of security recommendations
+- monitoringAdvice: string`;
+        userPrompt = `Check the dark web for exposures related to: ${data.query}
+
+Search for credential leaks, data breaches, marketplace listings, and threat actor mentions.`;
+        break;
+
+      case "security_headers":
+        systemPrompt = `You are a web security expert analyzing HTTP security headers. Evaluate the security posture based on headers. Return a JSON response with:
+- grade: "A+" | "A" | "B" | "C" | "D" | "F"
+- score: number (0-100)
+- headers: array of { name: string, present: boolean, value: string, recommendation: string, severity: string }
+- missingHeaders: array of { name: string, importance: string, recommendation: string }
+- vulnerabilities: array of { name: string, description: string, severity: string }
+- recommendations: array of prioritized improvements
+- complianceIssues: array of { standard: string, requirement: string, status: string }`;
+        userPrompt = `Analyze security headers for: ${data.url}
+
+Evaluate Content-Security-Policy, X-Frame-Options, X-Content-Type-Options, Strict-Transport-Security, and other security headers.`;
         break;
     }
 

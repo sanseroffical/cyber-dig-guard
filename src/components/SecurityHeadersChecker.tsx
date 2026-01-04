@@ -40,7 +40,7 @@ export const SecurityHeadersChecker = () => {
     try {
       const { data, error } = await supabase.functions.invoke('analyze-threat', {
         body: {
-          type: 'headers',
+          type: 'security_headers',
           data: { url: url.startsWith('http') ? url : `https://${url}` },
         },
       });
@@ -49,19 +49,25 @@ export const SecurityHeadersChecker = () => {
 
       setResult({
         url: url.trim(),
-        overallGrade: data.overallGrade || "C",
+        overallGrade: data.grade || "C",
         score: data.score || 50,
-        headers: data.headers || [],
-        missingCritical: data.missingCritical || [],
+        headers: data.headers?.map((h: { name: string; present: boolean; value?: string; recommendation?: string; severity?: string }) => ({
+          header: h.name,
+          present: h.present,
+          value: h.value,
+          grade: h.present ? (h.severity === 'low' ? 'A' : h.severity === 'medium' ? 'B' : 'C') : 'F',
+          recommendation: h.recommendation,
+        })) || [],
+        missingCritical: data.missingHeaders?.map((h: { name: string }) => h.name) || [],
         recommendations: data.recommendations || [],
       });
 
       // Save to history
       await supabase.from('scan_history').insert([{
-        scan_type: 'headers',
+        scan_type: 'security_headers',
         scan_target: url.trim(),
-        status: data.overallGrade === "A" || data.overallGrade === "B" ? "safe" : "warning",
-        result: data as Record<string, unknown>,
+        status: data.grade === "A" || data.grade === "A+" || data.grade === "B" ? "safe" : "warning",
+        result: JSON.parse(JSON.stringify(data)),
       }]);
 
     } catch (error) {
