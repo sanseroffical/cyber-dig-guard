@@ -13,10 +13,15 @@ import { DataBreachChecker } from "@/components/DataBreachChecker";
 import { SSLAnalyzer } from "@/components/SSLAnalyzer";
 import { DashboardAnalytics } from "@/components/DashboardAnalytics";
 import { RealTimeAlerts } from "@/components/RealTimeAlerts";
+import { DeepScanner } from "@/components/DeepScanner";
+import { DarkWebMonitor } from "@/components/DarkWebMonitor";
+import { ScanHistory } from "@/components/ScanHistory";
+import { ScheduledScans } from "@/components/ScheduledScans";
+import { SecurityHeadersChecker } from "@/components/SecurityHeadersChecker";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Shield, FileSearch, Link, Key, Wifi, Bug, Globe, Mail, 
-  Database, Lock, LayoutDashboard, Bell 
+  Database, Lock, LayoutDashboard, Bell, Scan, Eye, History, Clock, ShieldCheck
 } from "lucide-react";
 
 const Index = () => {
@@ -43,54 +48,42 @@ const Index = () => {
 
         {/* Main Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-1 h-auto p-1 bg-muted/50">
+          <TabsList className="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-9 gap-1 h-auto p-1 bg-muted/50">
             <TabsTrigger value="dashboard" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
               <LayoutDashboard className="h-4 w-4" />
               <span className="hidden md:inline">Dashboard</span>
             </TabsTrigger>
-            <TabsTrigger value="file" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
-              <FileSearch className="h-4 w-4" />
-              <span className="hidden md:inline">Files</span>
+            <TabsTrigger value="deep" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
+              <Scan className="h-4 w-4" />
+              <span className="hidden md:inline">Deep Scan</span>
             </TabsTrigger>
-            <TabsTrigger value="url" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
-              <Link className="h-4 w-4" />
-              <span className="hidden md:inline">URLs</span>
+            <TabsTrigger value="darkweb" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
+              <Eye className="h-4 w-4" />
+              <span className="hidden md:inline">Dark Web</span>
             </TabsTrigger>
-            <TabsTrigger value="password" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
-              <Key className="h-4 w-4" />
-              <span className="hidden md:inline">Password</span>
-            </TabsTrigger>
-            <TabsTrigger value="ip" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
-              <Globe className="h-4 w-4" />
-              <span className="hidden md:inline">IP Check</span>
-            </TabsTrigger>
-            <TabsTrigger value="email" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
-              <Mail className="h-4 w-4" />
-              <span className="hidden md:inline">Email</span>
-            </TabsTrigger>
-            <TabsTrigger value="breach" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
-              <Database className="h-4 w-4" />
-              <span className="hidden md:inline">Breach</span>
-            </TabsTrigger>
-            <TabsTrigger value="ssl" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
-              <Lock className="h-4 w-4" />
-              <span className="hidden md:inline">SSL</span>
+            <TabsTrigger value="scanners" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
+              <Shield className="h-4 w-4" />
+              <span className="hidden md:inline">Scanners</span>
             </TabsTrigger>
             <TabsTrigger value="network" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
               <Wifi className="h-4 w-4" />
               <span className="hidden md:inline">Network</span>
             </TabsTrigger>
-            <TabsTrigger value="vuln" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
-              <Bug className="h-4 w-4" />
-              <span className="hidden md:inline">Vulns</span>
+            <TabsTrigger value="headers" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
+              <ShieldCheck className="h-4 w-4" />
+              <span className="hidden md:inline">Headers</span>
+            </TabsTrigger>
+            <TabsTrigger value="history" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
+              <History className="h-4 w-4" />
+              <span className="hidden md:inline">History</span>
+            </TabsTrigger>
+            <TabsTrigger value="scheduled" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
+              <Clock className="h-4 w-4" />
+              <span className="hidden md:inline">Scheduled</span>
             </TabsTrigger>
             <TabsTrigger value="alerts" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
               <Bell className="h-4 w-4" />
               <span className="hidden md:inline">Alerts</span>
-            </TabsTrigger>
-            <TabsTrigger value="monitor" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
-              <Shield className="h-4 w-4" />
-              <span className="hidden md:inline">Monitor</span>
             </TabsTrigger>
           </TabsList>
 
@@ -103,8 +96,30 @@ const Index = () => {
             </div>
           </TabsContent>
 
-          {/* File Scanner */}
-          <TabsContent value="file">
+          {/* Deep Scanner */}
+          <TabsContent value="deep">
+            <div className="max-w-4xl mx-auto">
+              <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
+                <div className="w-4 h-4 bg-primary" />
+                <h2 className="text-lg font-bold uppercase tracking-wider">Deep Scanner</h2>
+              </div>
+              <DeepScanner />
+            </div>
+          </TabsContent>
+
+          {/* Dark Web Monitor */}
+          <TabsContent value="darkweb">
+            <div className="max-w-4xl mx-auto">
+              <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
+                <div className="w-4 h-4 bg-destructive" />
+                <h2 className="text-lg font-bold uppercase tracking-wider">Dark Web Monitor</h2>
+              </div>
+              <DarkWebMonitor />
+            </div>
+          </TabsContent>
+
+          {/* All Scanners */}
+          <TabsContent value="scanners" className="space-y-8">
             <div className="grid lg:grid-cols-2 gap-6">
               <div>
                 <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
@@ -113,19 +128,28 @@ const Index = () => {
                 </div>
                 <FileScanner />
               </div>
-              <RecentActivity />
-            </div>
-          </TabsContent>
-
-          {/* URL Scanner */}
-          <TabsContent value="url">
-            <div className="grid lg:grid-cols-2 gap-6">
               <div>
                 <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
                   <div className="w-4 h-4 bg-primary" />
                   <h2 className="text-lg font-bold uppercase tracking-wider">URL Scanner</h2>
                 </div>
                 <URLScanner />
+              </div>
+            </div>
+            <div className="grid lg:grid-cols-3 gap-6">
+              <div>
+                <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
+                  <div className="w-4 h-4 bg-secondary" />
+                  <h2 className="text-lg font-bold uppercase tracking-wider">Password</h2>
+                </div>
+                <PasswordChecker />
+              </div>
+              <div>
+                <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
+                  <div className="w-4 h-4 bg-secondary" />
+                  <h2 className="text-lg font-bold uppercase tracking-wider">IP Reputation</h2>
+                </div>
+                <IPReputationChecker />
               </div>
               <div>
                 <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
@@ -135,60 +159,28 @@ const Index = () => {
                 <SSLAnalyzer />
               </div>
             </div>
-          </TabsContent>
-
-          {/* Password Checker */}
-          <TabsContent value="password">
-            <div className="max-w-2xl mx-auto">
-              <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
-                <div className="w-4 h-4 bg-primary" />
-                <h2 className="text-lg font-bold uppercase tracking-wider">Password Security</h2>
+            <div className="grid lg:grid-cols-2 gap-6">
+              <div>
+                <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
+                  <div className="w-4 h-4 bg-destructive" />
+                  <h2 className="text-lg font-bold uppercase tracking-wider">Email Scanner</h2>
+                </div>
+                <EmailScanner />
               </div>
-              <PasswordChecker />
-            </div>
-          </TabsContent>
-
-          {/* IP Reputation */}
-          <TabsContent value="ip">
-            <div className="max-w-2xl mx-auto">
-              <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
-                <div className="w-4 h-4 bg-primary" />
-                <h2 className="text-lg font-bold uppercase tracking-wider">IP Reputation Check</h2>
+              <div>
+                <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
+                  <div className="w-4 h-4 bg-destructive" />
+                  <h2 className="text-lg font-bold uppercase tracking-wider">Data Breach</h2>
+                </div>
+                <DataBreachChecker />
               </div>
-              <IPReputationChecker />
             </div>
-          </TabsContent>
-
-          {/* Email Scanner */}
-          <TabsContent value="email">
-            <div className="max-w-2xl mx-auto">
-              <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
-                <div className="w-4 h-4 bg-primary" />
-                <h2 className="text-lg font-bold uppercase tracking-wider">Email Security Scanner</h2>
-              </div>
-              <EmailScanner />
-            </div>
-          </TabsContent>
-
-          {/* Data Breach Checker */}
-          <TabsContent value="breach">
-            <div className="max-w-2xl mx-auto">
+            <div>
               <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
                 <div className="w-4 h-4 bg-destructive" />
-                <h2 className="text-lg font-bold uppercase tracking-wider">Data Breach Checker</h2>
+                <h2 className="text-lg font-bold uppercase tracking-wider">Vulnerability Scanner</h2>
               </div>
-              <DataBreachChecker />
-            </div>
-          </TabsContent>
-
-          {/* SSL Analyzer */}
-          <TabsContent value="ssl">
-            <div className="max-w-2xl mx-auto">
-              <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
-                <div className="w-4 h-4 bg-primary" />
-                <h2 className="text-lg font-bold uppercase tracking-wider">SSL/TLS Certificate Analyzer</h2>
-              </div>
-              <SSLAnalyzer />
+              <VulnerabilityScanner />
             </div>
           </TabsContent>
 
@@ -203,44 +195,55 @@ const Index = () => {
             </div>
           </TabsContent>
 
-          {/* Vulnerability Scanner */}
-          <TabsContent value="vuln">
-            <div className="max-w-2xl mx-auto">
+          {/* Security Headers */}
+          <TabsContent value="headers">
+            <div className="max-w-4xl mx-auto">
               <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
-                <div className="w-4 h-4 bg-destructive" />
-                <h2 className="text-lg font-bold uppercase tracking-wider">Vulnerability Scanner</h2>
+                <div className="w-4 h-4 bg-primary" />
+                <h2 className="text-lg font-bold uppercase tracking-wider">Security Headers Checker</h2>
               </div>
-              <VulnerabilityScanner />
+              <SecurityHeadersChecker />
+            </div>
+          </TabsContent>
+
+          {/* Scan History */}
+          <TabsContent value="history">
+            <div className="max-w-6xl mx-auto">
+              <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
+                <div className="w-4 h-4 bg-secondary" />
+                <h2 className="text-lg font-bold uppercase tracking-wider">Scan History</h2>
+              </div>
+              <ScanHistory />
+            </div>
+          </TabsContent>
+
+          {/* Scheduled Scans */}
+          <TabsContent value="scheduled">
+            <div className="max-w-6xl mx-auto">
+              <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
+                <div className="w-4 h-4 bg-secondary" />
+                <h2 className="text-lg font-bold uppercase tracking-wider">Scheduled Scans</h2>
+              </div>
+              <ScheduledScans />
             </div>
           </TabsContent>
 
           {/* Alerts */}
           <TabsContent value="alerts">
-            <div className="max-w-4xl mx-auto">
-              <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
-                <div className="w-4 h-4 bg-primary" />
-                <h2 className="text-lg font-bold uppercase tracking-wider">Real-Time Alerts</h2>
-              </div>
-              <RealTimeAlerts />
-            </div>
-          </TabsContent>
-
-          {/* Live Monitor */}
-          <TabsContent value="monitor">
             <div className="grid lg:grid-cols-2 gap-6">
+              <div>
+                <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
+                  <div className="w-4 h-4 bg-primary" />
+                  <h2 className="text-lg font-bold uppercase tracking-wider">Real-Time Alerts</h2>
+                </div>
+                <RealTimeAlerts />
+              </div>
               <div>
                 <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
                   <div className="w-4 h-4 bg-secondary" />
                   <h2 className="text-lg font-bold uppercase tracking-wider">Threat Map</h2>
                 </div>
                 <ThreatMap />
-              </div>
-              <div>
-                <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
-                  <div className="w-4 h-4 bg-primary" />
-                  <h2 className="text-lg font-bold uppercase tracking-wider">Alerts</h2>
-                </div>
-                <RealTimeAlerts />
               </div>
             </div>
           </TabsContent>

@@ -15,7 +15,7 @@ interface DeepScanPhase {
 interface DeepScanResult {
   scanType: string;
   target: string;
-  overallRisk: "low" | "medium" | "high" | "critical";
+  overallRisk: "low" | "medium" | "high" | "critical" | "clean" | "secure" | "safe";
   totalFindings: number;
   phases: DeepScanPhase[];
   findings: Array<{
@@ -78,19 +78,29 @@ export const DeepScanner = () => {
       }
 
       // Get AI analysis for deep scan
+      const scanTypeMap: Record<ScanType, string> = {
+        file: 'deep_file',
+        url: 'deep_url', 
+        network: 'deep_network',
+        comprehensive: 'vulnerability',
+      };
+
       const { data, error } = await supabase.functions.invoke('analyze-threat', {
         body: {
-          type: 'deep_scan',
-          data: {
-            scanType: selectedType,
-            systemInfo: {
-              userAgent: navigator.userAgent,
-              platform: navigator.platform,
-              language: navigator.language,
-              cookiesEnabled: navigator.cookieEnabled,
-              online: navigator.onLine,
-            },
-          },
+          type: scanTypeMap[selectedType],
+          data: selectedType === 'network' 
+            ? { target: 'localhost' }
+            : selectedType === 'file'
+            ? { fileName: 'system_scan', fileSize: 0, mimeType: 'application/octet-stream', extension: '', hash: '', contentSample: '' }
+            : selectedType === 'url'
+            ? { url: 'https://example.com', domain: 'example.com', protocol: 'https', path: '/' }
+            : {
+                browser: navigator.userAgent,
+                platform: navigator.platform,
+                language: navigator.language,
+                cookiesEnabled: navigator.cookieEnabled,
+                online: navigator.onLine,
+              },
         },
       });
 
@@ -102,10 +112,16 @@ export const DeepScanner = () => {
       const deepResult: DeepScanResult = {
         scanType: selectedType,
         target: "System",
-        overallRisk: data.overallRisk || "medium",
-        totalFindings: data.findings?.length || 0,
-        phases: phases.map((p, i) => ({ ...p, status: "complete", findings: data.phaseFinding?.[i] || p.findings })),
-        findings: data.findings || [],
+        overallRisk: data.threatLevel || data.overallRisk || "medium",
+        totalFindings: data.findings?.length || data.vulnerabilities?.length || 0,
+        phases: phases.map((p, i) => ({ ...p, status: "complete" as const, findings: p.findings })),
+        findings: data.findings || data.vulnerabilities?.map((v: { name: string; severity: string; description: string; remediation?: string }) => ({
+          severity: v.severity?.toLowerCase() || 'medium',
+          category: 'Security',
+          title: v.name,
+          description: v.description,
+          recommendation: v.remediation,
+        })) || [],
         scanDuration: duration + "s",
       };
 
@@ -115,8 +131,8 @@ export const DeepScanner = () => {
       await supabase.from('scan_history').insert([{
         scan_type: `deep_${selectedType}`,
         scan_target: "System Deep Scan",
-        status: deepResult.overallRisk === "low" ? "safe" : deepResult.overallRisk === "critical" ? "threat" : "warning",
-        result: deepResult as unknown as Record<string, unknown>,
+        status: deepResult.overallRisk === "low" || deepResult.overallRisk === "clean" ? "safe" : deepResult.overallRisk === "critical" ? "threat" : "warning",
+        result: JSON.parse(JSON.stringify(deepResult)),
       }]);
 
     } catch (error) {
