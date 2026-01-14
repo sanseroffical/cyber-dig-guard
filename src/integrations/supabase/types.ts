@@ -14,6 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          display_name: string | null
+          email: string | null
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          email?: string | null
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          email?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       scan_history: {
         Row: {
           created_at: string
@@ -22,6 +49,7 @@ export type Database = {
           scan_target: string
           scan_type: string
           status: string
+          user_id: string | null
         }
         Insert: {
           created_at?: string
@@ -30,6 +58,7 @@ export type Database = {
           scan_target: string
           scan_type: string
           status: string
+          user_id?: string | null
         }
         Update: {
           created_at?: string
@@ -38,6 +67,7 @@ export type Database = {
           scan_target?: string
           scan_type?: string
           status?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -52,6 +82,7 @@ export type Database = {
           scan_type: string
           schedule: string
           target: string
+          user_id: string | null
         }
         Insert: {
           created_at?: string
@@ -63,6 +94,7 @@ export type Database = {
           scan_type: string
           schedule: string
           target: string
+          user_id?: string | null
         }
         Update: {
           created_at?: string
@@ -74,6 +106,40 @@ export type Database = {
           scan_type?: string
           schedule?: string
           target?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      security_audit_log: {
+        Row: {
+          created_at: string
+          event_description: string | null
+          event_type: string
+          id: string
+          ip_address: string | null
+          metadata: Json | null
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          event_description?: string | null
+          event_type: string
+          id?: string
+          ip_address?: string | null
+          metadata?: Json | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          event_description?: string | null
+          event_type?: string
+          id?: string
+          ip_address?: string | null
+          metadata?: Json | null
+          user_agent?: string | null
+          user_id?: string | null
         }
         Relationships: []
       }
