@@ -18,10 +18,11 @@ import { DarkWebMonitor } from "@/components/DarkWebMonitor";
 import { ScanHistory } from "@/components/ScanHistory";
 import { ScheduledScans } from "@/components/ScheduledScans";
 import { SecurityHeadersChecker } from "@/components/SecurityHeadersChecker";
+import { ReportsExport } from "@/components/ReportsExport";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Shield, FileSearch, Link, Key, Wifi, Bug, Globe, Mail, 
-  Database, Lock, LayoutDashboard, Bell, Scan, Eye, History, Clock, ShieldCheck
+  Database, Lock, LayoutDashboard, Bell, Scan, Eye, History, Clock, ShieldCheck, FileText
 } from "lucide-react";
 
 const Index = () => {
@@ -48,7 +49,7 @@ const Index = () => {
 
         {/* Main Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-9 gap-1 h-auto p-1 bg-muted/50">
+          <TabsList className="grid grid-cols-5 md:grid-cols-10 gap-1 h-auto p-1 bg-muted/50">
             <TabsTrigger value="dashboard" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
               <LayoutDashboard className="h-4 w-4" />
               <span className="hidden md:inline">Dashboard</span>
@@ -80,6 +81,10 @@ const Index = () => {
             <TabsTrigger value="scheduled" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
               <Clock className="h-4 w-4" />
               <span className="hidden md:inline">Scheduled</span>
+            </TabsTrigger>
+            <TabsTrigger value="reports" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
+              <FileText className="h-4 w-4" />
+              <span className="hidden md:inline">Reports</span>
             </TabsTrigger>
             <TabsTrigger value="alerts" className="flex flex-col items-center gap-1 py-2 px-1 text-xs font-mono">
               <Bell className="h-4 w-4" />
@@ -225,6 +230,17 @@ const Index = () => {
                 <h2 className="text-lg font-bold uppercase tracking-wider">Scheduled Scans</h2>
               </div>
               <ScheduledScans />
+            </div>
+          </TabsContent>
+
+          {/* Reports & Export */}
+          <TabsContent value="reports">
+            <div className="max-w-6xl mx-auto">
+              <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
+                <div className="w-4 h-4 bg-primary" />
+                <h2 className="text-lg font-bold uppercase tracking-wider">Reports & Export</h2>
+              </div>
+              <ReportsExport />
             </div>
           </TabsContent>
 
