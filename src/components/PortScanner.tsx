@@ -120,7 +120,7 @@ export const PortScanner = () => {
           scan_type: 'port',
           scan_target: target.trim(),
           status: scannedPorts.some(p => p.risk === 'high' && p.status === 'open') ? 'warning' : 'safe',
-          result: { ports: scannedPorts, openCount: scannedPorts.filter(p => p.status === 'open').length }
+          result: JSON.parse(JSON.stringify({ ports: scannedPorts, openCount: scannedPorts.filter(p => p.status === 'open').length }))
         }]);
       }
 

@@ -88,7 +88,7 @@ export const SubdomainScanner = () => {
           scan_type: 'subdomain',
           scan_target: domain.trim(),
           status: 'complete',
-          result: { subdomains: discoveredSubdomains, count: discoveredSubdomains.length }
+          result: JSON.parse(JSON.stringify({ subdomains: discoveredSubdomains, count: discoveredSubdomains.length }))
         }]);
       }
 

@@ -8,9 +8,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { 
   Shield, Key, Smartphone, Clock, LogOut, AlertTriangle, 
-  CheckCircle, Monitor, Globe, RefreshCw, Info
+  CheckCircle, Monitor, Globe, RefreshCw, Info, User, Trash2, History, Activity
 } from 'lucide-react';
 import { format } from 'date-fns';
+import { PasswordChange } from '@/components/PasswordChange';
+import { AccountDeletion } from '@/components/AccountDeletion';
+import { LoginHistory } from '@/components/LoginHistory';
+import { SecurityScore } from '@/components/SecurityScore';
 
 interface AuditLogEntry {
   id: string;
@@ -101,12 +105,18 @@ export function SecurityDashboard() {
 
   return (
     <div className="space-y-6">
+      {/* Security Score at the top */}
+      <SecurityScore />
+      
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid grid-cols-4 gap-1 h-auto p-1 bg-muted/50">
+        <TabsList className="grid grid-cols-3 md:grid-cols-7 gap-1 h-auto p-1 bg-muted/50">
           <TabsTrigger value="overview" className="text-xs font-mono py-2">Overview</TabsTrigger>
           <TabsTrigger value="sessions" className="text-xs font-mono py-2">Sessions</TabsTrigger>
+          <TabsTrigger value="login-history" className="text-xs font-mono py-2">Login History</TabsTrigger>
           <TabsTrigger value="audit" className="text-xs font-mono py-2">Audit Log</TabsTrigger>
+          <TabsTrigger value="password" className="text-xs font-mono py-2">Password</TabsTrigger>
           <TabsTrigger value="2fa" className="text-xs font-mono py-2">2FA</TabsTrigger>
+          <TabsTrigger value="account" className="text-xs font-mono py-2 text-destructive">Account</TabsTrigger>
         </TabsList>
 
         {/* Overview */}
@@ -294,6 +304,16 @@ export function SecurityDashboard() {
           </Card>
         </TabsContent>
 
+        {/* Login History */}
+        <TabsContent value="login-history" className="space-y-4">
+          <LoginHistory />
+        </TabsContent>
+
+        {/* Password */}
+        <TabsContent value="password" className="space-y-4">
+          <PasswordChange />
+        </TabsContent>
+
         {/* 2FA */}
         <TabsContent value="2fa" className="space-y-4">
           <Card className="border-2 border-border">
@@ -337,6 +357,11 @@ export function SecurityDashboard() {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* Account Deletion */}
+        <TabsContent value="account" className="space-y-4">
+          <AccountDeletion />
         </TabsContent>
       </Tabs>
     </div>
