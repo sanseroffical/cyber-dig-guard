@@ -146,7 +146,7 @@ export const TechStackScanner = () => {
           scan_type: 'techstack',
           scan_target: cleanUrl,
           status: 'complete',
-          result: { technologies: detectedTechs, headers: simulatedHeaders }
+          result: JSON.parse(JSON.stringify({ technologies: detectedTechs, headers: simulatedHeaders }))
         }]);
       }
 

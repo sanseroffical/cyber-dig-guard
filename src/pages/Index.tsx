@@ -19,11 +19,14 @@ import { ScanHistory } from "@/components/ScanHistory";
 import { ScheduledScans } from "@/components/ScheduledScans";
 import { SecurityHeadersChecker } from "@/components/SecurityHeadersChecker";
 import { ReportsExport } from "@/components/ReportsExport";
+import { SubdomainScanner } from "@/components/SubdomainScanner";
+import { PortScanner } from "@/components/PortScanner";
+import { TechStackScanner } from "@/components/TechStackScanner";
 import { AuthGate } from "@/components/AuthGate";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Shield, FileSearch, Link, Key, Wifi, Bug, Globe, Mail, 
-  Database, Lock, LayoutDashboard, Bell, Scan, Eye, History, Clock, ShieldCheck, FileText
+  Database, Lock, LayoutDashboard, Bell, Scan, Eye, History, Clock, ShieldCheck, FileText, Server, Code
 } from "lucide-react";
 
 const Index = () => {
@@ -204,6 +207,29 @@ const Index = () => {
                 <h2 className="text-lg font-bold uppercase tracking-wider">Vulnerability Scanner</h2>
               </div>
               <VulnerabilityScanner />
+            </div>
+            <div className="grid lg:grid-cols-3 gap-6">
+              <div>
+                <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
+                  <div className="w-4 h-4 bg-primary" />
+                  <h2 className="text-lg font-bold uppercase tracking-wider">Subdomain</h2>
+                </div>
+                <SubdomainScanner />
+              </div>
+              <div>
+                <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
+                  <div className="w-4 h-4 bg-primary" />
+                  <h2 className="text-lg font-bold uppercase tracking-wider">Port Scanner</h2>
+                </div>
+                <PortScanner />
+              </div>
+              <div>
+                <div className="border-b-2 border-border pb-2 mb-6 flex items-center gap-2">
+                  <div className="w-4 h-4 bg-primary" />
+                  <h2 className="text-lg font-bold uppercase tracking-wider">Tech Stack</h2>
+                </div>
+                <TechStackScanner />
+              </div>
             </div>
           </TabsContent>
 
