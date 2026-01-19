@@ -64,10 +64,15 @@ import {
   Download,
   Zap,
   ServerCrash,
-  UserCog
+  UserCog,
+  Radar
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { format, subDays, startOfDay, endOfDay } from 'date-fns';
+import { AdminInfraScanner } from './admin/AdminInfraScanner';
+import { AdminUserActivityScanner } from './admin/AdminUserActivityScanner';
+import { AdminDatabaseScanner } from './admin/AdminDatabaseScanner';
+import { AdminThreatIntelScanner } from './admin/AdminThreatIntelScanner';
 
 interface UserProfile {
   id: string;
@@ -505,7 +510,7 @@ export function AdminDashboard() {
   return (
     <div className="space-y-6">
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid grid-cols-3 md:grid-cols-6 w-full">
+        <TabsList className="grid grid-cols-4 md:grid-cols-7 w-full">
           <TabsTrigger value="overview" className="font-mono text-xs">
             <BarChart3 className="h-4 w-4 mr-1 hidden md:inline" />
             Overview
@@ -525,6 +530,10 @@ export function AdminDashboard() {
           <TabsTrigger value="scans" className="font-mono text-xs">
             <Scan className="h-4 w-4 mr-1 hidden md:inline" />
             Scans
+          </TabsTrigger>
+          <TabsTrigger value="admin-tools" className="font-mono text-xs">
+            <Radar className="h-4 w-4 mr-1 hidden md:inline" />
+            Admin Tools
           </TabsTrigger>
           <TabsTrigger value="system" className="font-mono text-xs">
             <Database className="h-4 w-4 mr-1 hidden md:inline" />
@@ -1006,6 +1015,20 @@ export function AdminDashboard() {
               </ScrollArea>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* Admin Tools Tab - Admin-Only Scanners */}
+        <TabsContent value="admin-tools" className="space-y-6">
+          <div className="grid gap-6">
+            <div className="grid lg:grid-cols-2 gap-6">
+              <AdminInfraScanner />
+              <AdminDatabaseScanner />
+            </div>
+            <div className="grid lg:grid-cols-2 gap-6">
+              <AdminUserActivityScanner />
+              <AdminThreatIntelScanner />
+            </div>
+          </div>
         </TabsContent>
 
         {/* System Tab */}
