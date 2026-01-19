@@ -1,9 +1,33 @@
-import { Shield, Bell } from "lucide-react";
+import { Shield, Bell, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/UserMenu";
 import { Link } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Header = () => {
+  const { user } = useAuth();
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    const checkAdmin = async () => {
+      if (!user) {
+        setIsAdmin(false);
+        return;
+      }
+      const { data } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', user.id)
+        .eq('role', 'admin')
+        .maybeSingle();
+      
+      setIsAdmin(!!data);
+    };
+    checkAdmin();
+  }, [user]);
+
   return (
     <header className="border-b-2 border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
       <div className="container mx-auto px-4 py-4 flex items-center justify-between">
@@ -24,6 +48,15 @@ export const Header = () => {
             <div className="w-2 h-2 bg-secondary animate-pulse" />
             <span className="text-xs font-mono text-secondary">PROTECTED</span>
           </div>
+          
+          {isAdmin && (
+            <Link to="/admin">
+              <Button variant="outline" size="sm" className="text-primary border-primary/50 hover:bg-primary/10">
+                <Crown className="w-4 h-4 mr-2" />
+                <span className="hidden sm:inline">Admin</span>
+              </Button>
+            </Link>
+          )}
           
           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
             <Bell className="w-5 h-5" />

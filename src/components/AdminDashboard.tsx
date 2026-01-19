@@ -60,7 +60,11 @@ import {
   History,
   TrendingUp,
   TrendingDown,
-  Scan
+  Scan,
+  Download,
+  Zap,
+  ServerCrash,
+  UserCog
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { format, subDays, startOfDay, endOfDay } from 'date-fns';
@@ -330,6 +334,97 @@ export function AdminDashboard() {
     } catch (error: any) {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
     }
+  };
+
+  const purgeUserData = async (userId: string, userEmail: string) => {
+    try {
+      // Delete scans, scheduled scans, and revoke roles
+      await Promise.all([
+        supabase.from('scan_history').delete().eq('user_id', userId),
+        supabase.from('scheduled_scans').delete().eq('user_id', userId),
+        supabase.from('user_roles').delete().eq('user_id', userId),
+      ]);
+      
+      await logSecurityEvent('user_data_purged', `Purged all data for user ${userEmail}`);
+      toast({ title: 'User Data Purged', description: `All data for ${userEmail} has been deleted` });
+      fetchData();
+    } catch (error: any) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    }
+  };
+
+  const clearAllScanHistory = async () => {
+    try {
+      const { error } = await supabase.from('scan_history').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      if (error) throw error;
+      
+      await logSecurityEvent('all_scans_cleared', 'Cleared all scan history from system');
+      toast({ title: 'Scan History Cleared', description: 'All scan records have been deleted' });
+      fetchData();
+    } catch (error: any) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    }
+  };
+
+  const clearAllLoginHistory = async () => {
+    try {
+      const { error } = await supabase.from('login_history').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      if (error) throw error;
+      
+      await logSecurityEvent('all_logins_cleared', 'Cleared all login history from system');
+      toast({ title: 'Login History Cleared', description: 'All login records have been deleted' });
+      fetchData();
+    } catch (error: any) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    }
+  };
+
+  const clearAllAuditLogs = async () => {
+    try {
+      const { error } = await supabase.from('security_audit_log').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      if (error) throw error;
+      
+      toast({ title: 'Audit Logs Cleared', description: 'All audit logs have been deleted' });
+      fetchData();
+    } catch (error: any) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    }
+  };
+
+  const promoteToAdmin = async (userId: string, userEmail: string) => {
+    try {
+      const { error } = await supabase
+        .from('user_roles')
+        .insert({ user_id: userId, role: 'admin' });
+
+      if (error) throw error;
+      
+      await logSecurityEvent('user_promoted_admin', `Promoted ${userEmail} to admin`);
+      toast({ title: 'User Promoted', description: `${userEmail} is now an admin` });
+      fetchData();
+    } catch (error: any) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    }
+  };
+
+  const exportAuditLogs = () => {
+    const data = auditLogs.map(log => ({
+      timestamp: log.created_at,
+      event_type: log.event_type,
+      description: log.event_description,
+      user: getUserEmail(log.user_id),
+      ip_address: log.ip_address,
+    }));
+    
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `audit-logs-${format(new Date(), 'yyyy-MM-dd')}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    
+    toast({ title: 'Exported', description: 'Audit logs downloaded' });
   };
 
   const filteredUsers = users.filter(user => 
@@ -672,6 +767,18 @@ export function AdminDashboard() {
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <div className="space-y-2 py-4">
+                                {!(userRoles[user.id] || []).some(r => r.role === 'admin') && (
+                                  <Button
+                                    variant="outline"
+                                    className="w-full justify-start text-primary border-primary/30"
+                                    onClick={() => {
+                                      promoteToAdmin(user.id, user.email || '');
+                                    }}
+                                  >
+                                    <Crown className="h-4 w-4 mr-2" />
+                                    Promote to Admin
+                                  </Button>
+                                )}
                                 <Button
                                   variant="outline"
                                   className="w-full justify-start"
@@ -693,7 +800,7 @@ export function AdminDashboard() {
                                   Delete Scheduled Scans
                                 </Button>
                                 <Button
-                                  variant="destructive"
+                                  variant="outline"
                                   className="w-full justify-start"
                                   onClick={() => {
                                     revokeAllUserRoles(user.id, user.email || '');
@@ -701,6 +808,16 @@ export function AdminDashboard() {
                                 >
                                   <UserX className="h-4 w-4 mr-2" />
                                   Revoke All Roles
+                                </Button>
+                                <Button
+                                  variant="destructive"
+                                  className="w-full justify-start"
+                                  onClick={() => {
+                                    purgeUserData(user.id, user.email || '');
+                                  }}
+                                >
+                                  <ServerCrash className="h-4 w-4 mr-2" />
+                                  Purge All User Data
                                 </Button>
                               </div>
                               <AlertDialogFooter>
@@ -893,6 +1010,99 @@ export function AdminDashboard() {
 
         {/* System Tab */}
         <TabsContent value="system" className="space-y-4">
+          {/* Admin Powers Section */}
+          <Card className="border-2 border-destructive/30">
+            <CardHeader>
+              <CardTitle className="font-mono flex items-center gap-2 text-destructive">
+                <Zap className="h-5 w-5" />
+                Admin Powers
+              </CardTitle>
+              <CardDescription>Dangerous actions - use with caution</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="outline" className="justify-start border-destructive/30 hover:bg-destructive/10">
+                      <Trash2 className="h-4 w-4 mr-2 text-destructive" />
+                      Clear All Scan History
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Clear All Scan History?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will permanently delete ALL scan records from the system. This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={clearAllScanHistory} className="bg-destructive hover:bg-destructive/90">
+                        Delete All Scans
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="outline" className="justify-start border-destructive/30 hover:bg-destructive/10">
+                      <History className="h-4 w-4 mr-2 text-destructive" />
+                      Clear All Login History
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Clear All Login History?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will permanently delete ALL login records from the system. This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={clearAllLoginHistory} className="bg-destructive hover:bg-destructive/90">
+                        Delete All Logins
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="outline" className="justify-start border-destructive/30 hover:bg-destructive/10">
+                      <FileText className="h-4 w-4 mr-2 text-destructive" />
+                      Clear All Audit Logs
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Clear All Audit Logs?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will permanently delete ALL security audit logs from the system. This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={clearAllAuditLogs} className="bg-destructive hover:bg-destructive/90">
+                        Delete All Logs
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+
+                <Button variant="outline" className="justify-start" onClick={exportAuditLogs}>
+                  <Download className="h-4 w-4 mr-2" />
+                  Export Audit Logs (JSON)
+                </Button>
+
+                <Button variant="outline" className="justify-start" onClick={fetchData} disabled={loading}>
+                  <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+                  Refresh All Data
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
           <Card className="border-2">
             <CardHeader>
               <CardTitle className="font-mono flex items-center gap-2">
@@ -944,7 +1154,7 @@ export function AdminDashboard() {
               </div>
               <div className="p-4 border border-border bg-muted/30">
                 <p className="text-xs text-muted-foreground font-mono mb-2">ADMIN CAPABILITIES</p>
-                <div className="grid grid-cols-2 gap-2 text-sm">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm">
                   <div className="flex items-center gap-2">
                     <CheckCircle className="h-4 w-4 text-secondary" />
                     <span>View all users</span>
@@ -975,7 +1185,23 @@ export function AdminDashboard() {
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle className="h-4 w-4 text-secondary" />
-                    <span>System monitoring</span>
+                    <span>Purge all scan history</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-secondary" />
+                    <span>Purge all login history</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-secondary" />
+                    <span>Purge audit logs</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-secondary" />
+                    <span>Export logs</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-secondary" />
+                    <span>Promote to admin</span>
                   </div>
                 </div>
               </div>
