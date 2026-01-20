@@ -73,6 +73,7 @@ import { AdminInfraScanner } from './admin/AdminInfraScanner';
 import { AdminUserActivityScanner } from './admin/AdminUserActivityScanner';
 import { AdminDatabaseScanner } from './admin/AdminDatabaseScanner';
 import { AdminThreatIntelScanner } from './admin/AdminThreatIntelScanner';
+import { AdminAIWritingDetector } from './admin/AdminAIWritingDetector';
 
 interface UserProfile {
   id: string;
@@ -430,6 +431,166 @@ export function AdminDashboard() {
     URL.revokeObjectURL(url);
     
     toast({ title: 'Exported', description: 'Audit logs downloaded' });
+  };
+
+  const exportAllUsers = () => {
+    const data = users.map(user => ({
+      id: user.id,
+      email: user.email,
+      display_name: user.display_name,
+      created_at: user.created_at,
+      roles: (userRoles[user.id] || []).map(r => r.role),
+    }));
+    
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `users-${format(new Date(), 'yyyy-MM-dd')}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    
+    logSecurityEvent('users_exported', 'Exported all users data');
+    toast({ title: 'Exported', description: 'Users data downloaded' });
+  };
+
+  const exportLoginHistory = () => {
+    const data = loginHistory.map(login => ({
+      user: getUserEmail(login.user_id),
+      ip_address: login.ip_address,
+      location: login.location,
+      status: login.login_status,
+      timestamp: login.created_at,
+    }));
+    
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `login-history-${format(new Date(), 'yyyy-MM-dd')}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    
+    toast({ title: 'Exported', description: 'Login history downloaded' });
+  };
+
+  const exportScanHistory = () => {
+    const data = scanHistory.map(scan => ({
+      user: getUserEmail(scan.user_id),
+      type: scan.scan_type,
+      target: scan.scan_target,
+      status: scan.status,
+      timestamp: scan.created_at,
+    }));
+    
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `scan-history-${format(new Date(), 'yyyy-MM-dd')}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    
+    toast({ title: 'Exported', description: 'Scan history downloaded' });
+  };
+
+  const revokeAllModeratorRoles = async () => {
+    try {
+      const { error } = await supabase
+        .from('user_roles')
+        .delete()
+        .eq('role', 'moderator');
+
+      if (error) throw error;
+      
+      await logSecurityEvent('all_moderator_roles_revoked', 'Revoked all moderator roles from system');
+      toast({ title: 'Moderators Revoked', description: 'All moderator roles have been removed' });
+      fetchData();
+    } catch (error: any) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    }
+  };
+
+  const clearAllScheduledScans = async () => {
+    try {
+      const { error } = await supabase.from('scheduled_scans').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      if (error) throw error;
+      
+      await logSecurityEvent('all_scheduled_scans_cleared', 'Cleared all scheduled scans from system');
+      toast({ title: 'Scheduled Scans Cleared', description: 'All scheduled scans have been deleted' });
+      fetchData();
+    } catch (error: any) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    }
+  };
+
+  const demoteAllAdmins = async () => {
+    try {
+      // Get current user's admin role to exclude
+      const { data: currentUserRoles } = await supabase
+        .from('user_roles')
+        .select('id')
+        .eq('user_id', users.find(u => u.email)?.id || '')
+        .eq('role', 'admin');
+
+      const excludeIds = (currentUserRoles || []).map(r => r.id);
+      
+      const { error } = await supabase
+        .from('user_roles')
+        .delete()
+        .eq('role', 'admin')
+        .not('id', 'in', `(${excludeIds.join(',')})`);
+
+      if (error) throw error;
+      
+      await logSecurityEvent('other_admins_demoted', 'Demoted all other admin users');
+      toast({ title: 'Admins Demoted', description: 'All other admin roles have been removed' });
+      fetchData();
+    } catch (error: any) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    }
+  };
+
+  const generateSecurityReport = () => {
+    const report = {
+      generated_at: new Date().toISOString(),
+      summary: {
+        total_users: stats.totalUsers,
+        total_scans: stats.totalScans,
+        scheduled_scans: stats.totalScheduledScans,
+        audit_events: stats.totalAuditLogs,
+        login_attempts: stats.totalLoginHistory,
+        new_users_today: stats.newUsersToday,
+        scans_today: stats.scansToday,
+        failed_logins_today: stats.failedLoginsToday,
+      },
+      role_distribution: {
+        admins: Object.values(userRoles).filter(roles => roles.some(r => r.role === 'admin')).length,
+        moderators: Object.values(userRoles).filter(roles => roles.some(r => r.role === 'moderator')).length,
+        regular_users: users.length - Object.values(userRoles).filter(roles => roles.some(r => r.role === 'admin' || r.role === 'moderator')).length,
+      },
+      recent_events: auditLogs.slice(0, 20).map(log => ({
+        event: log.event_type,
+        user: getUserEmail(log.user_id),
+        time: log.created_at,
+      })),
+      recent_failed_logins: loginHistory.filter(l => l.login_status === 'failed').slice(0, 10).map(l => ({
+        user: getUserEmail(l.user_id),
+        ip: l.ip_address,
+        time: l.created_at,
+      })),
+    };
+    
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `security-report-${format(new Date(), 'yyyy-MM-dd-HHmm')}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    
+    logSecurityEvent('security_report_generated', 'Generated comprehensive security report');
+    toast({ title: 'Report Generated', description: 'Security report downloaded' });
   };
 
   const filteredUsers = users.filter(user => 
@@ -1020,6 +1181,9 @@ export function AdminDashboard() {
         {/* Admin Tools Tab - Admin-Only Scanners */}
         <TabsContent value="admin-tools" className="space-y-6">
           <div className="grid gap-6">
+            {/* AI Writing Detection - Full Width */}
+            <AdminAIWritingDetector />
+            
             <div className="grid lg:grid-cols-2 gap-6">
               <AdminInfraScanner />
               <AdminDatabaseScanner />
@@ -1113,9 +1277,98 @@ export function AdminDashboard() {
                   </AlertDialogContent>
                 </AlertDialog>
 
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="outline" className="justify-start border-destructive/30 hover:bg-destructive/10">
+                      <Clock className="h-4 w-4 mr-2 text-destructive" />
+                      Clear All Scheduled Scans
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Clear All Scheduled Scans?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will permanently delete ALL scheduled scans from the system. This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={clearAllScheduledScans} className="bg-destructive hover:bg-destructive/90">
+                        Delete All Scheduled
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="outline" className="justify-start border-destructive/30 hover:bg-destructive/10">
+                      <UserX className="h-4 w-4 mr-2 text-destructive" />
+                      Revoke All Moderators
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Revoke All Moderator Roles?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will remove the moderator role from ALL users. This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={revokeAllModeratorRoles} className="bg-destructive hover:bg-destructive/90">
+                        Revoke All Moderators
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="outline" className="justify-start border-destructive/30 hover:bg-destructive/10">
+                      <Crown className="h-4 w-4 mr-2 text-destructive" />
+                      Demote Other Admins
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Demote All Other Admins?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will remove the admin role from all other admin users, keeping only your admin privileges. This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={demoteAllAdmins} className="bg-destructive hover:bg-destructive/90">
+                        Demote Other Admins
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+
                 <Button variant="outline" className="justify-start" onClick={exportAuditLogs}>
                   <Download className="h-4 w-4 mr-2" />
-                  Export Audit Logs (JSON)
+                  Export Audit Logs
+                </Button>
+
+                <Button variant="outline" className="justify-start" onClick={exportAllUsers}>
+                  <Download className="h-4 w-4 mr-2" />
+                  Export All Users
+                </Button>
+
+                <Button variant="outline" className="justify-start" onClick={exportLoginHistory}>
+                  <Download className="h-4 w-4 mr-2" />
+                  Export Login History
+                </Button>
+
+                <Button variant="outline" className="justify-start" onClick={exportScanHistory}>
+                  <Download className="h-4 w-4 mr-2" />
+                  Export Scan History
+                </Button>
+
+                <Button variant="outline" className="justify-start border-primary/30 hover:bg-primary/10" onClick={generateSecurityReport}>
+                  <BarChart3 className="h-4 w-4 mr-2 text-primary" />
+                  Generate Security Report
                 </Button>
 
                 <Button variant="outline" className="justify-start" onClick={fetchData} disabled={loading}>
@@ -1208,23 +1461,35 @@ export function AdminDashboard() {
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle className="h-4 w-4 text-secondary" />
-                    <span>Purge all scan history</span>
+                    <span>Purge all histories</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle className="h-4 w-4 text-secondary" />
-                    <span>Purge all login history</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-secondary" />
-                    <span>Purge audit logs</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-secondary" />
-                    <span>Export logs</span>
+                    <span>Export all data</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle className="h-4 w-4 text-secondary" />
                     <span>Promote to admin</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-secondary" />
+                    <span>Demote other admins</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-secondary" />
+                    <span>Revoke all moderators</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-secondary" />
+                    <span>Generate security report</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-secondary" />
+                    <span>AI writing detection</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-secondary" />
+                    <span>Admin-only scanners</span>
                   </div>
                 </div>
               </div>

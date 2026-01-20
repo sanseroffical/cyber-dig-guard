@@ -6,7 +6,7 @@ const corsHeaders = {
 };
 
 // Valid analysis types
-const VALID_TYPES = ['file', 'url', 'password', 'vulnerability', 'ip', 'email', 'breach', 'ssl', 'deep_file', 'deep_url', 'deep_network', 'dark_web', 'security_headers'] as const;
+const VALID_TYPES = ['file', 'url', 'password', 'vulnerability', 'ip', 'email', 'breach', 'ssl', 'deep_file', 'deep_url', 'deep_network', 'dark_web', 'security_headers', 'ai-writing-detection'] as const;
 type AnalysisType = typeof VALID_TYPES[number];
 
 // Max lengths for text fields to prevent abuse
@@ -195,6 +195,12 @@ function validateData(type: AnalysisType, data: unknown): { valid: boolean; sani
       try { new URL(url); } catch { return { valid: false, error: 'Invalid URL format' }; }
       return { valid: true, sanitized: { url } };
     }
+
+    case 'ai-writing-detection': {
+      const content = sanitizeInput(d.content, 50000); // Allow longer text for analysis
+      if (!content || content.length < 50) return { valid: false, error: 'Content must be at least 50 characters' };
+      return { valid: true, sanitized: { content } };
+    }
     
     default:
       return { valid: false, error: 'Unknown analysis type' };
@@ -229,8 +235,14 @@ serve(async (req) => {
       });
     }
 
+    // For ai-writing-detection, content comes directly in body
+    let dataToValidate = body.data;
+    if (type === 'ai-writing-detection' && body.content) {
+      dataToValidate = { content: body.content };
+    }
+
     // Validate and sanitize data
-    const validation = validateData(type as AnalysisType, body.data);
+    const validation = validateData(type as AnalysisType, dataToValidate);
     if (!validation.valid) {
       return new Response(JSON.stringify({ error: validation.error }), {
         status: 400,
@@ -470,6 +482,34 @@ Search for credential leaks, data breaches, marketplace listings, and threat act
         userPrompt = `Analyze security headers for: ${data.url}
 
 Evaluate Content-Security-Policy, X-Frame-Options, X-Content-Type-Options, Strict-Transport-Security, and other security headers.`;
+        break;
+
+      case "ai-writing-detection":
+        systemPrompt = `You are an expert in detecting AI-generated text. Analyze the provided text and determine if it was written by an AI or a human. Use multiple detection techniques including:
+1. Perplexity analysis - AI text tends to have lower perplexity
+2. Burstiness analysis - Human writing has more variable sentence lengths
+3. Vocabulary patterns - AI tends to use more common vocabulary
+4. Repetition patterns - AI may repeat phrases or structures
+5. Coherence patterns - AI writing is often overly consistent
+6. Stylistic markers - Look for AI-typical phrases and patterns
+
+Return a JSON response with:
+- result: object containing:
+  - aiProbability: number (0-100) - likelihood text is AI-generated
+  - humanProbability: number (0-100) - likelihood text is human-written
+  - confidence: "low" | "medium" | "high" | "very high"
+  - verdict: "likely_ai" | "possibly_ai" | "possibly_human" | "likely_human"
+  - perplexity: number (estimated perplexity score, lower = more AI-like, typically 20-80)
+  - burstiness: number (0-1, variance in sentence structure, higher = more human-like)
+  - wordCount: number
+  - sentenceCount: number
+  - indicators: array of { name: string, description: string, score: number (0-100), type: "ai" | "human" }
+  - analysis: string (detailed explanation of findings)`;
+        userPrompt = `Analyze this text for AI-generated content:
+
+"${data.content}"
+
+Evaluate the writing style, patterns, and characteristics to determine if it was written by an AI or a human. Be thorough and consider multiple factors.`;
         break;
     }
 
