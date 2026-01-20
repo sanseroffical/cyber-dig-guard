@@ -1,0 +1,804 @@
+import { useState, useEffect } from 'react';
+import { useAdmin } from '@/hooks/useAdmin';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { 
+  Shield, 
+  Users, 
+  Activity, 
+  RefreshCw, 
+  Search,
+  ShieldCheck,
+  ShieldAlert,
+  Crown,
+  User,
+  Clock,
+  FileText,
+  BarChart3,
+  AlertTriangle,
+  CheckCircle,
+  LogOut,
+  Key,
+  History,
+  TrendingUp,
+  Scan,
+  Download,
+  Eye
+} from 'lucide-react';
+import { toast } from '@/hooks/use-toast';
+import { format, startOfDay, endOfDay } from 'date-fns';
+
+interface UserProfile {
+  id: string;
+  email: string | null;
+  display_name: string | null;
+  created_at: string;
+}
+
+interface UserRole {
+  id: string;
+  user_id: string;
+  role: 'admin' | 'moderator' | 'user';
+  created_at: string;
+}
+
+interface AuditLogEntry {
+  id: string;
+  user_id: string | null;
+  event_type: string;
+  event_description: string | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  created_at: string;
+  metadata: unknown;
+}
+
+interface LoginHistoryEntry {
+  id: string;
+  user_id: string;
+  ip_address: string | null;
+  user_agent: string | null;
+  location: string | null;
+  login_status: string;
+  created_at: string;
+}
+
+interface ScanHistoryEntry {
+  id: string;
+  user_id: string | null;
+  scan_type: string;
+  scan_target: string;
+  status: string;
+  created_at: string;
+}
+
+interface SystemStats {
+  totalUsers: number;
+  totalScans: number;
+  totalScheduledScans: number;
+  totalAuditLogs: number;
+  totalLoginHistory: number;
+  newUsersToday: number;
+  scansToday: number;
+  failedLoginsToday: number;
+}
+
+export function ModeratorDashboard() {
+  const { isModerator, isAdmin, loading: roleLoading } = useAdmin();
+  const { logSecurityEvent } = useAuth();
+  const [activeTab, setActiveTab] = useState('overview');
+  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [userRoles, setUserRoles] = useState<Record<string, UserRole[]>>({});
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [loginHistory, setLoginHistory] = useState<LoginHistoryEntry[]>([]);
+  const [scanHistory, setScanHistory] = useState<ScanHistoryEntry[]>([]);
+  const [stats, setStats] = useState<SystemStats>({
+    totalUsers: 0,
+    totalScans: 0,
+    totalScheduledScans: 0,
+    totalAuditLogs: 0,
+    totalLoginHistory: 0,
+    newUsersToday: 0,
+    scansToday: 0,
+    failedLoginsToday: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [logFilter, setLogFilter] = useState<string>('all');
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const today = startOfDay(new Date());
+      const todayEnd = endOfDay(new Date());
+
+      // Fetch all users
+      const { data: profilesData } = await supabase
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      // Fetch all roles
+      const { data: rolesData } = await supabase
+        .from('user_roles')
+        .select('*');
+
+      // Fetch audit logs (limited for moderators)
+      const { data: auditData } = await supabase
+        .from('security_audit_log')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      // Fetch login history
+      const { data: loginData } = await supabase
+        .from('login_history')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      // Fetch scan history
+      const { data: scanData } = await supabase
+        .from('scan_history')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      // Fetch counts
+      const [scansCount, scheduledCount, auditCount, loginCount] = await Promise.all([
+        supabase.from('scan_history').select('id', { count: 'exact', head: true }),
+        supabase.from('scheduled_scans').select('id', { count: 'exact', head: true }),
+        supabase.from('security_audit_log').select('id', { count: 'exact', head: true }),
+        supabase.from('login_history').select('id', { count: 'exact', head: true }),
+      ]);
+
+      // Calculate today's stats
+      const newUsersToday = (profilesData || []).filter(p => 
+        new Date(p.created_at) >= today && new Date(p.created_at) <= todayEnd
+      ).length;
+
+      const scansToday = (scanData || []).filter(s => 
+        new Date(s.created_at) >= today && new Date(s.created_at) <= todayEnd
+      ).length;
+
+      const failedLoginsToday = (loginData || []).filter(l => 
+        l.login_status === 'failed' && 
+        new Date(l.created_at) >= today && new Date(l.created_at) <= todayEnd
+      ).length;
+
+      setUsers((profilesData as UserProfile[]) || []);
+      setAuditLogs((auditData as AuditLogEntry[]) || []);
+      setLoginHistory((loginData as LoginHistoryEntry[]) || []);
+      setScanHistory((scanData as ScanHistoryEntry[]) || []);
+      
+      // Group roles by user_id
+      const rolesMap: Record<string, UserRole[]> = {};
+      ((rolesData as UserRole[]) || []).forEach(role => {
+        if (!rolesMap[role.user_id]) rolesMap[role.user_id] = [];
+        rolesMap[role.user_id].push(role);
+      });
+      setUserRoles(rolesMap);
+
+      setStats({
+        totalUsers: (profilesData?.length) || 0,
+        totalScans: scansCount.count || 0,
+        totalScheduledScans: scheduledCount.count || 0,
+        totalAuditLogs: auditCount.count || 0,
+        totalLoginHistory: loginCount.count || 0,
+        newUsersToday,
+        scansToday,
+        failedLoginsToday,
+      });
+
+      await logSecurityEvent('moderator_dashboard_viewed', 'Moderator accessed the moderator dashboard');
+    } catch (error) {
+      console.error('Failed to fetch moderator data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if ((isModerator || isAdmin) && !roleLoading) {
+      fetchData();
+    }
+  }, [isModerator, isAdmin, roleLoading]);
+
+  const exportAuditLogs = () => {
+    const data = auditLogs.map(log => ({
+      timestamp: log.created_at,
+      event_type: log.event_type,
+      description: log.event_description,
+      user: getUserEmail(log.user_id),
+      ip_address: log.ip_address,
+    }));
+    
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `audit-logs-${format(new Date(), 'yyyy-MM-dd')}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    
+    toast({ title: 'Exported', description: 'Audit logs downloaded' });
+  };
+
+  const exportLoginHistory = () => {
+    const data = loginHistory.map(login => ({
+      user: getUserEmail(login.user_id),
+      ip_address: login.ip_address,
+      location: login.location,
+      status: login.login_status,
+      timestamp: login.created_at,
+    }));
+    
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `login-history-${format(new Date(), 'yyyy-MM-dd')}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    
+    toast({ title: 'Exported', description: 'Login history downloaded' });
+  };
+
+  const exportScanHistory = () => {
+    const data = scanHistory.map(scan => ({
+      user: getUserEmail(scan.user_id),
+      type: scan.scan_type,
+      target: scan.scan_target,
+      status: scan.status,
+      timestamp: scan.created_at,
+    }));
+    
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `scan-history-${format(new Date(), 'yyyy-MM-dd')}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    
+    toast({ title: 'Exported', description: 'Scan history downloaded' });
+  };
+
+  const filteredUsers = users.filter(user => 
+    user.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    user.display_name?.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const filteredAuditLogs = auditLogs.filter(log => {
+    if (logFilter === 'all') return true;
+    return log.event_type === logFilter;
+  });
+
+  const uniqueEventTypes = [...new Set(auditLogs.map(log => log.event_type))];
+
+  const getRoleIcon = (role: string) => {
+    switch (role) {
+      case 'admin': return <Crown className="h-3 w-3" />;
+      case 'moderator': return <ShieldCheck className="h-3 w-3" />;
+      default: return <User className="h-3 w-3" />;
+    }
+  };
+
+  const getRoleBadgeVariant = (role: string) => {
+    switch (role) {
+      case 'admin': return 'destructive' as const;
+      case 'moderator': return 'secondary' as const;
+      default: return 'outline' as const;
+    }
+  };
+
+  const getEventIcon = (eventType: string) => {
+    if (eventType.includes('login')) return <LogOut className="h-4 w-4" />;
+    if (eventType.includes('password')) return <Key className="h-4 w-4" />;
+    if (eventType.includes('role')) return <Crown className="h-4 w-4" />;
+    if (eventType.includes('admin')) return <Shield className="h-4 w-4" />;
+    if (eventType.includes('scan')) return <Scan className="h-4 w-4" />;
+    return <Activity className="h-4 w-4" />;
+  };
+
+  const getStatusBadge = (status: string) => {
+    if (status === 'success' || status === 'safe' || status === 'complete') {
+      return <Badge variant="secondary" className="text-xs"><CheckCircle className="h-3 w-3 mr-1" />{status}</Badge>;
+    }
+    if (status === 'failed' || status === 'danger') {
+      return <Badge variant="destructive" className="text-xs"><AlertTriangle className="h-3 w-3 mr-1" />{status}</Badge>;
+    }
+    if (status === 'warning') {
+      return <Badge className="bg-warning text-warning-foreground text-xs"><AlertTriangle className="h-3 w-3 mr-1" />{status}</Badge>;
+    }
+    return <Badge variant="outline" className="text-xs">{status}</Badge>;
+  };
+
+  const getUserEmail = (userId: string | null) => {
+    if (!userId) return 'Anonymous';
+    const user = users.find(u => u.id === userId);
+    return user?.email || userId.slice(0, 8) + '...';
+  };
+
+  if (roleLoading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <RefreshCw className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!isModerator && !isAdmin) {
+    return (
+      <div className="border-2 border-dashed border-destructive/30 p-12 text-center">
+        <ShieldAlert className="h-12 w-12 mx-auto text-destructive mb-4" />
+        <h3 className="text-xl font-bold font-mono mb-2">Access Denied</h3>
+        <p className="text-muted-foreground">You do not have moderator privileges to view this page.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="grid grid-cols-5 w-full">
+          <TabsTrigger value="overview" className="font-mono text-xs">
+            <BarChart3 className="h-4 w-4 mr-1 hidden md:inline" />
+            Overview
+          </TabsTrigger>
+          <TabsTrigger value="users" className="font-mono text-xs">
+            <Users className="h-4 w-4 mr-1 hidden md:inline" />
+            Users
+          </TabsTrigger>
+          <TabsTrigger value="logs" className="font-mono text-xs">
+            <FileText className="h-4 w-4 mr-1 hidden md:inline" />
+            Logs
+          </TabsTrigger>
+          <TabsTrigger value="logins" className="font-mono text-xs">
+            <History className="h-4 w-4 mr-1 hidden md:inline" />
+            Logins
+          </TabsTrigger>
+          <TabsTrigger value="scans" className="font-mono text-xs">
+            <Scan className="h-4 w-4 mr-1 hidden md:inline" />
+            Scans
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Overview Tab */}
+        <TabsContent value="overview" className="space-y-6">
+          {/* Stats Cards */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Card className="border-2">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-mono text-muted-foreground flex items-center gap-2">
+                  <Users className="h-4 w-4" />
+                  Total Users
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold font-mono">{stats.totalUsers}</div>
+                {stats.newUsersToday > 0 && (
+                  <p className="text-xs text-secondary flex items-center gap-1 mt-1">
+                    <TrendingUp className="h-3 w-3" />
+                    +{stats.newUsersToday} today
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+            <Card className="border-2">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-mono text-muted-foreground flex items-center gap-2">
+                  <Scan className="h-4 w-4" />
+                  Total Scans
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold font-mono">{stats.totalScans}</div>
+                {stats.scansToday > 0 && (
+                  <p className="text-xs text-secondary flex items-center gap-1 mt-1">
+                    <TrendingUp className="h-3 w-3" />
+                    +{stats.scansToday} today
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+            <Card className="border-2">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-mono text-muted-foreground flex items-center gap-2">
+                  <Clock className="h-4 w-4" />
+                  Scheduled Scans
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold font-mono">{stats.totalScheduledScans}</div>
+              </CardContent>
+            </Card>
+            <Card className="border-2">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-mono text-muted-foreground flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4" />
+                  Failed Logins
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold font-mono">{stats.failedLoginsToday}</div>
+                <p className="text-xs text-muted-foreground mt-1">today</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Recent Activity */}
+          <Card className="border-2">
+            <CardHeader>
+              <CardTitle className="font-mono text-sm flex items-center gap-2">
+                <Activity className="h-4 w-4" />
+                Recent Activity
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {auditLogs.slice(0, 5).map((log) => (
+                  <div key={log.id} className="flex items-center justify-between p-3 border border-border rounded-lg">
+                    <div className="flex items-center gap-3">
+                      {getEventIcon(log.event_type)}
+                      <div>
+                        <p className="text-sm font-mono capitalize">{log.event_type.replace(/_/g, ' ')}</p>
+                        <p className="text-xs text-muted-foreground">{getUserEmail(log.user_id)}</p>
+                      </div>
+                    </div>
+                    <span className="text-xs text-muted-foreground font-mono">
+                      {format(new Date(log.created_at), 'MMM d, HH:mm')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Moderator Capabilities */}
+          <Card className="border-2 border-secondary/30">
+            <CardHeader>
+              <CardTitle className="font-mono flex items-center gap-2 text-secondary">
+                <ShieldCheck className="h-5 w-5" />
+                Moderator Capabilities
+              </CardTitle>
+              <CardDescription>Your available permissions as a moderator</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm">
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4 text-secondary" />
+                  <span>View all users</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4 text-secondary" />
+                  <span>View audit logs</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4 text-secondary" />
+                  <span>View login history</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4 text-secondary" />
+                  <span>View scan history</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4 text-secondary" />
+                  <span>Export logs</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4 text-secondary" />
+                  <span>Monitor activity</span>
+                </div>
+              </div>
+              <div className="mt-4 p-3 border border-border bg-muted/30 rounded-lg">
+                <p className="text-xs text-muted-foreground">
+                  <strong>Note:</strong> Moderators have read-only access. Role management, data deletion, and admin-only scanners require admin privileges.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Export Options */}
+          <Card className="border-2">
+            <CardHeader>
+              <CardTitle className="font-mono text-sm flex items-center gap-2">
+                <Download className="h-4 w-4" />
+                Export Data
+              </CardTitle>
+              <CardDescription>Download logs and history</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={exportAuditLogs}>
+                  <Download className="h-4 w-4 mr-2" />
+                  Export Audit Logs
+                </Button>
+                <Button variant="outline" size="sm" onClick={exportLoginHistory}>
+                  <Download className="h-4 w-4 mr-2" />
+                  Export Login History
+                </Button>
+                <Button variant="outline" size="sm" onClick={exportScanHistory}>
+                  <Download className="h-4 w-4 mr-2" />
+                  Export Scan History
+                </Button>
+                <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
+                  <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+                  Refresh Data
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Users Tab - View Only */}
+        <TabsContent value="users" className="space-y-4">
+          <div className="flex items-center gap-4">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search users..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 font-mono"
+              />
+            </div>
+            <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            </Button>
+            <Badge variant="secondary">{filteredUsers.length} users</Badge>
+          </div>
+
+          <Card className="border-2">
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="font-mono">User</TableHead>
+                    <TableHead className="font-mono">Roles</TableHead>
+                    <TableHead className="font-mono">Joined</TableHead>
+                    <TableHead className="font-mono text-right">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredUsers.map((user) => (
+                    <TableRow key={user.id}>
+                      <TableCell>
+                        <div>
+                          <p className="font-medium">{user.display_name || 'No name'}</p>
+                          <p className="text-xs text-muted-foreground font-mono">{user.email}</p>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {(userRoles[user.id] || []).map((role) => (
+                            <Badge 
+                              key={role.id} 
+                              variant={getRoleBadgeVariant(role.role)}
+                              className="text-xs flex items-center gap-1"
+                            >
+                              {getRoleIcon(role.role)}
+                              {role.role}
+                            </Badge>
+                          ))}
+                          {(!userRoles[user.id] || userRoles[user.id].length === 0) && (
+                            <Badge variant="outline" className="text-xs text-muted-foreground">
+                              No roles
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs">
+                        {format(new Date(user.created_at), 'MMM d, yyyy')}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Badge variant="outline" className="text-xs">
+                          <Eye className="h-3 w-3 mr-1" />
+                          View Only
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Audit Logs Tab */}
+        <TabsContent value="logs" className="space-y-4">
+          <div className="flex items-center gap-4">
+            <Select value={logFilter} onValueChange={setLogFilter}>
+              <SelectTrigger className="w-48">
+                <SelectValue placeholder="Filter by event" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Events</SelectItem>
+                {uniqueEventTypes.map(type => (
+                  <SelectItem key={type} value={type}>{type.replace(/_/g, ' ')}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            </Button>
+            <Badge variant="secondary">{filteredAuditLogs.length} events</Badge>
+          </div>
+
+          <Card className="border-2">
+            <CardHeader>
+              <CardTitle className="font-mono text-sm flex items-center gap-2">
+                <FileText className="h-4 w-4" />
+                Security Audit Log
+              </CardTitle>
+              <CardDescription>Security events across the platform (read-only)</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ScrollArea className="h-[500px]">
+                <div className="space-y-2">
+                  {filteredAuditLogs.map((log) => (
+                    <div key={log.id} className="p-3 border border-border rounded-lg hover:bg-muted/30">
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-start gap-3">
+                          {getEventIcon(log.event_type)}
+                          <div>
+                            <p className="text-sm font-mono capitalize">{log.event_type.replace(/_/g, ' ')}</p>
+                            <p className="text-xs text-muted-foreground">{getUserEmail(log.user_id)}</p>
+                            {log.event_description && (
+                              <p className="text-xs text-muted-foreground mt-1">{log.event_description}</p>
+                            )}
+                            {log.ip_address && (
+                              <p className="text-xs text-muted-foreground font-mono">IP: {log.ip_address}</p>
+                            )}
+                          </div>
+                        </div>
+                        <span className="text-xs text-muted-foreground font-mono whitespace-nowrap">
+                          {format(new Date(log.created_at), 'MMM d, HH:mm:ss')}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Login History Tab */}
+        <TabsContent value="logins" className="space-y-4">
+          <div className="flex items-center gap-4">
+            <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            </Button>
+            <Badge variant="secondary">{loginHistory.length} logins</Badge>
+          </div>
+
+          <Card className="border-2">
+            <CardHeader>
+              <CardTitle className="font-mono text-sm flex items-center gap-2">
+                <History className="h-4 w-4" />
+                Login History
+              </CardTitle>
+              <CardDescription>User login attempts (read-only)</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ScrollArea className="h-[500px]">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="font-mono">User</TableHead>
+                      <TableHead className="font-mono">Status</TableHead>
+                      <TableHead className="font-mono">IP Address</TableHead>
+                      <TableHead className="font-mono">Location</TableHead>
+                      <TableHead className="font-mono">Time</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {loginHistory.map((login) => (
+                      <TableRow key={login.id}>
+                        <TableCell className="font-mono text-xs">
+                          {getUserEmail(login.user_id)}
+                        </TableCell>
+                        <TableCell>
+                          {getStatusBadge(login.login_status)}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {login.ip_address || 'N/A'}
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          {login.location || 'Unknown'}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {format(new Date(login.created_at), 'MMM d, HH:mm')}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </ScrollArea>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Scan History Tab */}
+        <TabsContent value="scans" className="space-y-4">
+          <div className="flex items-center gap-4">
+            <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            </Button>
+            <Badge variant="secondary">{scanHistory.length} scans</Badge>
+          </div>
+
+          <Card className="border-2">
+            <CardHeader>
+              <CardTitle className="font-mono text-sm flex items-center gap-2">
+                <Scan className="h-4 w-4" />
+                Scan History
+              </CardTitle>
+              <CardDescription>Security scans across all users (read-only)</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ScrollArea className="h-[500px]">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="font-mono">User</TableHead>
+                      <TableHead className="font-mono">Type</TableHead>
+                      <TableHead className="font-mono">Target</TableHead>
+                      <TableHead className="font-mono">Status</TableHead>
+                      <TableHead className="font-mono">Time</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {scanHistory.map((scan) => (
+                      <TableRow key={scan.id}>
+                        <TableCell className="font-mono text-xs">
+                          {getUserEmail(scan.user_id)}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="font-mono text-xs">
+                            {scan.scan_type}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs max-w-[200px] truncate">
+                          {scan.scan_target}
+                        </TableCell>
+                        <TableCell>
+                          {getStatusBadge(scan.status)}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {format(new Date(scan.created_at), 'MMM d, HH:mm')}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </ScrollArea>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

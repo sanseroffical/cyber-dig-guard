@@ -1,4 +1,4 @@
-import { Shield, Bell, Crown } from "lucide-react";
+import { Shield, Bell, Crown, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/UserMenu";
 import { Link } from "react-router-dom";
@@ -9,23 +9,26 @@ import { supabase } from "@/integrations/supabase/client";
 export const Header = () => {
   const { user } = useAuth();
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isModerator, setIsModerator] = useState(false);
 
   useEffect(() => {
-    const checkAdmin = async () => {
+    const checkRoles = async () => {
       if (!user) {
         setIsAdmin(false);
+        setIsModerator(false);
         return;
       }
+      
       const { data } = await supabase
         .from('user_roles')
         .select('role')
-        .eq('user_id', user.id)
-        .eq('role', 'admin')
-        .maybeSingle();
+        .eq('user_id', user.id);
       
-      setIsAdmin(!!data);
+      const roles = (data || []).map(r => r.role);
+      setIsAdmin(roles.includes('admin'));
+      setIsModerator(roles.includes('moderator'));
     };
-    checkAdmin();
+    checkRoles();
   }, [user]);
 
   return (
@@ -54,6 +57,15 @@ export const Header = () => {
               <Button variant="outline" size="sm" className="text-primary border-primary/50 hover:bg-primary/10">
                 <Crown className="w-4 h-4 mr-2" />
                 <span className="hidden sm:inline">Admin</span>
+              </Button>
+            </Link>
+          )}
+          
+          {isModerator && !isAdmin && (
+            <Link to="/moderator">
+              <Button variant="outline" size="sm" className="text-secondary border-secondary/50 hover:bg-secondary/10">
+                <ShieldCheck className="w-4 h-4 mr-2" />
+                <span className="hidden sm:inline">Moderator</span>
               </Button>
             </Link>
           )}
