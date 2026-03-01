@@ -74,6 +74,10 @@ import { AdminUserActivityScanner } from './admin/AdminUserActivityScanner';
 import { AdminDatabaseScanner } from './admin/AdminDatabaseScanner';
 import { AdminThreatIntelScanner } from './admin/AdminThreatIntelScanner';
 import { AdminAIWritingDetector } from './admin/AdminAIWritingDetector';
+import { AdminAIImageDetector } from './admin/AdminAIImageDetector';
+import { AdminDeepfakeDetector } from './admin/AdminDeepfakeDetector';
+import { AdminPhishingSimulator } from './admin/AdminPhishingSimulator';
+import { AdminComplianceChecker } from './admin/AdminComplianceChecker';
 
 interface UserProfile {
   id: string;
@@ -1181,9 +1185,32 @@ export function AdminDashboard() {
         {/* Admin Tools Tab - Admin-Only Scanners */}
         <TabsContent value="admin-tools" className="space-y-6">
           <div className="grid gap-6">
-            {/* AI Writing Detection - Full Width */}
+            {/* AI Detection Tools */}
+            <h3 className="text-lg font-bold font-mono flex items-center gap-2">
+              <Shield className="h-5 w-5 text-primary" />
+              AI Detection Suite
+            </h3>
             <AdminAIWritingDetector />
-            
+            <div className="grid lg:grid-cols-2 gap-6">
+              <AdminAIImageDetector />
+              <AdminDeepfakeDetector />
+            </div>
+
+            {/* Security Analysis Tools */}
+            <h3 className="text-lg font-bold font-mono flex items-center gap-2 mt-4">
+              <Shield className="h-5 w-5 text-primary" />
+              Security Analysis
+            </h3>
+            <div className="grid lg:grid-cols-2 gap-6">
+              <AdminPhishingSimulator />
+              <AdminComplianceChecker />
+            </div>
+
+            {/* Infrastructure Tools */}
+            <h3 className="text-lg font-bold font-mono flex items-center gap-2 mt-4">
+              <Monitor className="h-5 w-5 text-primary" />
+              Infrastructure & Intelligence
+            </h3>
             <div className="grid lg:grid-cols-2 gap-6">
               <AdminInfraScanner />
               <AdminDatabaseScanner />
@@ -1486,6 +1513,22 @@ export function AdminDashboard() {
                   <div className="flex items-center gap-2">
                     <CheckCircle className="h-4 w-4 text-secondary" />
                     <span>AI writing detection</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-secondary" />
+                    <span>AI image detection</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-secondary" />
+                    <span>Deepfake detection</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-secondary" />
+                    <span>Phishing analysis</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-secondary" />
+                    <span>Compliance checker</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle className="h-4 w-4 text-secondary" />
