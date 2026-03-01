@@ -44,10 +44,14 @@ import {
   TrendingUp,
   Scan,
   Download,
-  Eye
+  Eye,
+  Flag,
+  Bell
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { format, startOfDay, endOfDay } from 'date-fns';
+import { ModeratorUserFlags } from './moderator/ModeratorUserFlags';
+import { ModeratorSecurityAlerts } from './moderator/ModeratorSecurityAlerts';
 
 interface UserProfile {
   id: string;
@@ -362,7 +366,7 @@ export function ModeratorDashboard() {
   return (
     <div className="space-y-6">
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid grid-cols-5 w-full">
+        <TabsList className="grid grid-cols-7 w-full">
           <TabsTrigger value="overview" className="font-mono text-xs">
             <BarChart3 className="h-4 w-4 mr-1 hidden md:inline" />
             Overview
@@ -382,6 +386,14 @@ export function ModeratorDashboard() {
           <TabsTrigger value="scans" className="font-mono text-xs">
             <Scan className="h-4 w-4 mr-1 hidden md:inline" />
             Scans
+          </TabsTrigger>
+          <TabsTrigger value="flags" className="font-mono text-xs">
+            <Flag className="h-4 w-4 mr-1 hidden md:inline" />
+            Flags
+          </TabsTrigger>
+          <TabsTrigger value="alerts" className="font-mono text-xs">
+            <Bell className="h-4 w-4 mr-1 hidden md:inline" />
+            Alerts
           </TabsTrigger>
         </TabsList>
 
@@ -510,6 +522,14 @@ export function ModeratorDashboard() {
                 <div className="flex items-center gap-2">
                   <CheckCircle className="h-4 w-4 text-secondary" />
                   <span>Monitor activity</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4 text-secondary" />
+                  <span>Flag suspicious users</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4 text-secondary" />
+                  <span>Security alerts</span>
                 </div>
               </div>
               <div className="mt-4 p-3 border border-border bg-muted/30 rounded-lg">
@@ -797,6 +817,16 @@ export function ModeratorDashboard() {
               </ScrollArea>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* Flags Tab */}
+        <TabsContent value="flags" className="space-y-4">
+          <ModeratorUserFlags />
+        </TabsContent>
+
+        {/* Alerts Tab */}
+        <TabsContent value="alerts" className="space-y-4">
+          <ModeratorSecurityAlerts />
         </TabsContent>
       </Tabs>
     </div>
